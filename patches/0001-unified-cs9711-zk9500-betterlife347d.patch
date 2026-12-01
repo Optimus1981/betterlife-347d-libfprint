@@ -1,5 +1,5 @@
 diff --git a/data/autosuspend.hwdb b/data/autosuspend.hwdb
-index 64dafd5..4e7146f 100644
+index 312c71a..fac58a5 100644
 --- a/data/autosuspend.hwdb
 +++ b/data/autosuspend.hwdb
 @@ -72,7 +72,6 @@ usb:v08FFp5501*
@@ -11,10 +11,10 @@ index 64dafd5..4e7146f 100644
   ID_AUTOSUSPEND=1
   ID_PERSIST=0
 diff --git a/libfprint/fprint-list-udev-hwdb.c b/libfprint/fprint-list-udev-hwdb.c
-index 628517f..77dedd1 100644
+index 1b7c2bf..db4bf91 100644
 --- a/libfprint/fprint-list-udev-hwdb.c
 +++ b/libfprint/fprint-list-udev-hwdb.c
-@@ -168,6 +168,11 @@ static const FpIdEntry denylist_id_table[] = {
+@@ -207,6 +207,11 @@ static const FpIdEntry denylist_id_table[] = {
    { .vid = 0x0483, .pid = 0x2016 },
    /* https://bugs.freedesktop.org/show_bug.cgi?id=66659 */
    { .vid = 0x045e, .pid = 0x00bb },
@@ -27,44 +27,40 @@ index 628517f..77dedd1 100644
  };
  
 diff --git a/libfprint/meson.build b/libfprint/meson.build
-index 099bf88..d2c3997 100644
+index 7703394..c3d8b19 100644
 --- a/libfprint/meson.build
 +++ b/libfprint/meson.build
-@@ -155,6 +155,12 @@ driver_sources = {
-         [ 'drivers/focaltech_moc/focaltech_moc.c' ],
-     'cs9711' :
-         [ 'drivers/cs9711/cs9711.c' ],
-+    'zk9500' :
-+        [ 'drivers/zk9500.c' ],
-+    'betterlife347d' :
-+        [ 'drivers/betterlife347d/betterlife347d.c' ],
-+    'betterlife347d_moc' :
-+        [ 'drivers/betterlife347d/betterlife347d_moc.c' ],
+@@ -140,6 +140,9 @@ driver_sources = {
+     'mafpmoc' : files('drivers/mafpmoc/mafpmoc.c'),
+     'secugen' : files('drivers/secugen.c'),
+     'cs9711' : files('drivers/cs9711/cs9711.c'),
++    'zk9500' : files('drivers/zk9500.c'),
++    'betterlife347d' : files('drivers/betterlife347d/betterlife347d.c'),
++    'betterlife347d_moc' : files('drivers/betterlife347d/betterlife347d_moc.c'),
  }
  
  helper_sources = {
-@@ -170,6 +176,12 @@ helper_sources = {
-         [ ],
-     'virtual' :
-         [ 'drivers/virtual-device-listener.c' ],
-+    'betterlife347d_proto' :
-+        [
-+            'drivers/betterlife347d/betterlife347d-proto.c',
-+            'drivers/betterlife347d/sm3.c',
-+            'drivers/betterlife347d/sm4.c',
-+        ],
+@@ -150,6 +153,11 @@ helper_sources = {
+     'pixman': files(),
+     'udev': files(),
+     'virtual': files('drivers/virtual-device-listener.c'),
++    'betterlife347d_proto': files(
++        'drivers/betterlife347d/betterlife347d-proto.c',
++        'drivers/betterlife347d/sm3.c',
++        'drivers/betterlife347d/sm4.c',
++    ),
  }
  
  drivers_sources = []
 diff --git a/libfprint/sigfm/meson.build b/libfprint/sigfm/meson.build
-index 354d943..b8a441e 100644
+index fe3cacb..b8a441e 100644
 --- a/libfprint/sigfm/meson.build
 +++ b/libfprint/sigfm/meson.build
 @@ -1,11 +1,13 @@
  
  sigfm_sources = ['sigfm.cpp']
  
--opencv = dependency('opencv4', required: true)
+-opencv = dependency('opencv4', 'opencv5', required: true)
 -doctest = dependency('doctest', required: true)
 +opencv = dependency(['opencv4', 'opencv5', 'opencv'], required: true)
 +doctest = dependency('doctest', required: false)
@@ -78,35 +74,29 @@ index 354d943..b8a441e 100644
 +        sigfm_tests = executable('sigfm-tests', ['./tests.cpp'], dependencies: [doctest, opencv], link_with: [libsigfm])
 +endif
 diff --git a/meson.build b/meson.build
-index 3dcfede..6e7356e 100644
+index c4f1c5c..98d6079 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -146,6 +146,9 @@ default_drivers = [
-     'realtek',
-     'focaltech_moc',
-     'cs9711',
-+    'zk9500',
-+    'betterlife347d',
-+    'betterlife347d_moc',
- ]
+@@ -149,6 +149,9 @@ drivers_info = {
+     'mafpmoc': {},
+     'secugen': {},
+     'cs9711': {},
++    'zk9500': {},
++    'betterlife347d': { 'helper': ['openssl', 'betterlife347d_proto'] },
++    'betterlife347d_moc': { 'helper': ['openssl', 'betterlife347d_proto'] },
  
- spi_drivers = [
-@@ -180,6 +183,9 @@ endian_independent_drivers = virtual_drivers + [
-     'vcom5s',
-     'vfs101',
-     'vfs7552',
-+    'zk9500',
-+    'betterlife347d',
-+    'betterlife347d_moc',
- ]
+     # SPI driver (non-optional if SPI is available)
+     'elanspi': { 'spi': true, 'helper': ['udev'], 'optional': not have_spi },
+diff --git a/tests/meson.build b/tests/meson.build
+index aad0675..b70f0fb 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -292,7 +292,7 @@ else
+         args: ['-c', 'exit 77']
+     )
  
- all_drivers = default_drivers + virtual_drivers
-@@ -212,6 +218,8 @@ driver_helper_mapping = {
-     'aes3500' : [ 'aeslib', 'aes3k' ],
-     'aes4000' : [ 'aeslib', 'aes3k' ],
-     'uru4000' : [ 'openssl' ],
-+    'betterlife347d' : [ 'openssl', 'betterlife347d_proto' ],
-+    'betterlife347d_moc' : [ 'openssl', 'betterlife347d_proto' ],
-     'elanspi' : [ 'udev' ],
-     'virtual_image'          : [ 'virtual' ],
-     'virtual_device'         : [ 'virtual' ],
+-    foreach driver_test: drivers_tests
++    foreach driver_test, _test_info: drivers_tests
+         test(driver_test,
+             sh,
+             args: ['-c', 'exit 77']
