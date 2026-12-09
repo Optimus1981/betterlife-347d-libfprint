@@ -1842,7 +1842,7 @@ static const FpIdEntry id_table[] = {
   { .vid = 0x347d, .pid = 0x0302 },
   { .vid = 0x347d, .pid = 0x00f0 },
 
-  { .vid = 0, .pid = 0, .driver_data = 0 },
+{ .vid = 0, .pid = 0, .driver_data = 0 },
 };
 
 static void
